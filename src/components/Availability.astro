@@ -104,7 +104,7 @@ const { open, label } = site.availability;
 			background-clip: text;
 			-webkit-background-clip: text;
 			color: transparent;
-			animation: availability-sheen 3s ease-in-out infinite;
+			animation: availability-sheen 4s ease-in-out infinite;
 		}
 	}
 
@@ -133,15 +133,19 @@ const { open, label } = site.availability;
 	/* Left to right: 200% puts the 2x-wide gradient's bright band off-screen left,
 	   -100% puts it off-screen right. (background-position resolves as
 	   (container - image) * pct, so a larger percentage moves the image left.)
-	   The band crosses in the first 55% and the rest of the cycle is flat, so it
-	   reads as a glint rather than a loading shimmer. */
+	   Travel time and repeat rate are separate knobs and must not be moved
+	   together: the crossing is 82.5% of 4s = 3.3s, the same speed as the
+	   original 55% of 6s, while the shorter cycle repeats it more often. The
+	   flat tail is what keeps it a glint rather than a loading shimmer, so it
+	   sets the ceiling: at this speed, anything past ~18 sweeps a minute has no
+	   rest left to give. */
 	@keyframes availability-sheen {
 		0% {
 			background-position:
 				200% 0,
 				0 0;
 		}
-		55%,
+		82.5%,
 		100% {
 			background-position:
 				-100% 0,

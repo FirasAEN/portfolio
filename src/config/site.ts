@@ -31,7 +31,7 @@ export const site = {
 	location: 'Grenoble, France',
 	email: 'francois.aen@gmail.com',
 	description:
-		'Tech Lead and full-stack engineer in Grenoble. PhD in computational material science turned software engineer — Java/Spring, Angular, and DDD/Hexagonal architecture.',
+		'Tech Lead and full-stack engineer in Grenoble. PhD in computational material science turned software engineer: Java/Spring, Angular, and DDD/Hexagonal architecture.',
 
 	/**
 	 * Availability signal. Set `open: false` to hide it entirely — a stale

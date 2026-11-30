@@ -30,7 +30,7 @@ guarantee into the database's policy engine. Schema-per-tenant gives each tenant
 its own namespace and pushes the guarantee into connection routing and migration.
 I have now built both.
 
-## The provider that does nothing
+## Why the connection provider is empty
 
 The `MultiTenantConnectionProvider` has empty methods.
 
@@ -44,7 +44,7 @@ forward it double-switches and defeats Hibernate's own restore. I verified the
 behaviour rather than trusting the documentation: with a pool of exactly one
 connection, a freshly borrowed connection after a tenant-scoped session reports
 `search_path -> public`. The pool size of one is what makes the test mean
-anything — with a larger pool you cannot tell whether you were handed a restored
+anything: with a larger pool you cannot tell whether you were handed a restored
 connection or simply a different one.
 
 ## A startup window that fails open
@@ -59,7 +59,7 @@ request resolves fail-open. Gating on context refresh closes it, and it has the
 useful side effect of firing in a plain context runner, so the path is testable
 without booting a server.
 
-## Provisioning is where the edge cases live
+## Provisioning a tenant
 
 Creating a tenant means inserting a row, creating a schema, running migrations,
 then activating. It cannot be one transaction, because the migration tool opens
@@ -69,9 +69,9 @@ Each fix exposed the next problem:
 
 - Compensation must only drop a schema **this call created**, or a retry destroys
   a working tenant.
-- Rejecting on "already exists" made provisioning un-retryable — a failed attempt
-  leaves a row behind, so every retry was refused, and the compensation guard was
-  protecting a retry that could never happen.
+- Rejecting on "already exists" made provisioning un-retryable, because a failed
+  attempt leaves a row behind, so every retry was refused and the compensation
+  guard was protecting a retry that could never happen.
 - Allowing resumption then opened a race: two concurrent calls could both reach
   the migration step, and the first one's failure would drop the schema out from
   under a tenant the second had already activated.
@@ -89,7 +89,7 @@ is the one place where a bad string becomes executable.
 
 ## Startup strictness
 
-The service has no default profile, so booting without one fails immediately
-instead of silently falling back to development settings against a real database.
+The service has no default profile, so booting without one fails immediately.
+Without that, it would fall back to development settings against a real database.
 The test profile declares no datasource, so a test that forgets its container
-fails loudly instead of quietly reaching a developer's local Postgres.
+fails loudly. Otherwise it would reach a developer's local Postgres.

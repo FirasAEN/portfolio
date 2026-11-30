@@ -4,7 +4,7 @@ publishDate: 2019-06-01 00:00:00
 diagram: ble-pairing
 description: |
   Energy and photovoltaic monitoring across EMEA, plus BLE control of lights and shutters
-  from a web app on Android and iOS — where a device is only ever probably in a state.
+  from a web app on Android and iOS, where a device is only ever probably in a state.
 tech:
   - Angular
   - AngularJS
@@ -37,7 +37,7 @@ applications for residents who did not choose the software and will never read
 documentation. Same data, different assumptions about what the reader already
 knows.
 
-I also delivered control of BLE actuators — light bulbs and shutters — through a
+I also delivered control of BLE actuators (light bulbs and shutters) through a
 web application deployed to Android and iOS with Ionic Cordova. BLE is not a
 request/response transport. Devices drift out of range, pairing fails
 intermittently, and an operation that succeeded a moment ago may not now. The

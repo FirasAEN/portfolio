@@ -3,7 +3,7 @@ title: DataChain Design System
 publishDate: 2023-01-20 00:00:00
 diagram: design-system
 description: |
-  Ended the duplicated components each team was maintaining — 23 shared Angular Material
+  Ended the duplicated components each team was maintaining: 23 shared Angular Material
   components, plus the contribution guidelines and versioning that made adoption stick.
 tech:
   - Angular
@@ -34,11 +34,11 @@ components, so "use this instead" is a cost to them before it is a benefit, and
 most of the work was making the cost smaller than the benefit. Storybook, so
 that finding out what a component does is faster than rebuilding it.
 Contribution guidelines, so a team that needs something the library lacks has a
-route to add it instead of a reason to fork. Versioning, so consumers upgrade
-when they choose. And sessions with each team, which I ran, because none of the
-above gets used by being announced.
+route to add it; without that route, teams fork. Versioning, so consumers
+upgrade when they choose. And sessions with each team, which I ran, because
+announcing a library does not get it used.
 
 A shared library concentrates coordination. Changing a primitive means checking
 every consumer, and versioning means supporting more than one version at a time.
-That is more process than five teams each keeping a copy, and it is the reason
-the same bug stopped being fixed five times.
+That is more process than five teams each keeping a copy. It also stopped the
+same bug being fixed five times.

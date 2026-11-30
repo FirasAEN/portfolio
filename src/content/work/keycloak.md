@@ -3,7 +3,7 @@ title: Keycloak Across Five Tenants
 publishDate: 2022-02-01 00:00:00
 diagram: oauth-flow
 description: |
-  Keycloak as the authentication server for the suite — the full OAuth2/OIDC lifecycle for
+  Keycloak as the authentication server for the suite: the full OAuth2/OIDC lifecycle for
   hundreds of users across five tenants, with a custom token mapper carrying tenancy.
 tech:
   - Keycloak
@@ -20,20 +20,20 @@ company: adobis
 
 Authentication was handled per module. I moved the whole suite onto Keycloak as
 its authentication server and built the module where users, groups and
-permissions are administered in one place — hundreds of users across five
-tenants.
+permissions are administered in one place. That covers hundreds of users across
+five tenants.
 
-I took the whole lifecycle across, not only the login step: issuance, refresh,
-logout, session handling between modules. A user moves between modules without
-re-authenticating and a revocation actually revokes.
+I took the whole lifecycle across: issuance, refresh, logout, session handling
+between modules. A user moves between modules without re-authenticating, and
+revoking a session revokes it everywhere.
 
-Tenancy was the part with no standard answer. DataChain runs for organisations
-with real separation requirements — a pharmaceutical company, a public
-administration, a consultancy — so every request has to be authorised in the
-context of its tenant, and the standard OIDC claim set has no notion of tenant at
-all. I wrote a custom OAuth2 token mapper that injects the tenant claim at issue
-time. Services then authorise from the token alone: tenant identity arrives
-verified and signed, on every request, the same way everywhere.
+Tenancy had no standard answer. DataChain runs for organisations with real
+separation requirements (a pharmaceutical company, a public administration, a
+consultancy), so every request has to be authorised in the context of its
+tenant, and the standard OIDC claim set has no notion of tenant at all. I wrote
+a custom OAuth2 token mapper that injects the tenant claim at issue time.
+Services then authorise from the token alone: tenant identity arrives verified
+and signed, on every request, the same way everywhere.
 
 The cost is that claims are fixed for the lifetime of a token. Change someone's
 permissions and nothing happens until their token refreshes, and for that window

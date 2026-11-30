@@ -13,24 +13,24 @@
     Leading a team of 5 on DataChain®, a European sovereign data platform. Four
     years moving new services off an inherited Java monolith onto DDD and
     Hexagonal boundaries, and building the tooling the platform's business users
-    work in daily — a visual composer for automation workflows and an IDE-style
+    work in daily: a visual composer for automation workflows and an IDE-style
     editor for the formulas Spark evaluates over their data. In production at
     Boehringer, the State of Geneva and Ayming.
   highlights:
     - group: Leadership & architecture
       items:
         - "Lead a team of 5 developers: sprint planning, code review, mentoring, and onboarding"
-        - Made new-joiner ramp-up repeatable rather than ad-hoc — built and ran the onboarding programme, 4 engineers onboarded to date
+        - Built and ran the onboarding programme that made new-joiner ramp-up repeatable, 4 engineers onboarded to date
         - Made new back-end services testable independently of database and framework by rolling out DDD + Hexagonal Architecture
         - Decoupled front-end logic from framework concerns with a Ports & Adapters architecture over reactive Angular components
-        - Restructured the front end into an Nx monorepo of 5 applications — DC Viz, DC MarketPlace, DC Code, DC Tag IA and the access console — so micro-frontends build and release independently
+        - Restructured the front end into an Nx monorepo of 5 applications (DC Viz, DC MarketPlace, DC Code, DC Tag IA and the access console), so micro-frontends build and release independently
         - Removed the AngularJS dependency, end-of-life since 2021, by migrating 7 legacy modules to Angular over 18 months
     - group: Delivery
       items:
         - "Replaced raw text files as the way business users author domain rules: an IDE-style editor with a from-scratch Lezer grammar, CodeMirror integration, domain-aware autocomplete and live validation, for the formulas Spark evaluates over their dataframes"
         - Built the workflow module where automation processes are composed visually and configured per task (JointJS), replacing hand-coded process definitions
         - "Ended the duplicated, inconsistent UI components each team was maintaining: a Storybook-documented Angular Material library of 23 shared components (15 atomic, 8 integration), with contribution guidelines, versioning and adoption sessions"
-        - Integrated Keycloak as the authentication server for hundreds of users across 5 tenants — full OAuth2/OIDC lifecycle plus a custom OAuth2 token mapper
+        - "Integrated Keycloak as the authentication server for hundreds of users across 5 tenants: full OAuth2/OIDC lifecycle plus a custom OAuth2 token mapper"
   stack:
     - Java 11/17/21
     - Spring Boot
@@ -57,22 +57,22 @@
   end: null # current
   accent: var(--accent-regular)
   summary: >-
-    Building and self-hosting my own systems — a healthcare scheduling platform, a
+    Building and self-hosting my own systems: a healthcare scheduling platform, a
     Spark/Kafka job execution engine, a knowledge-vault reader, and two different
-    answers to multi-tenancy — alongside AI-assisted developer tooling. Where the
+    answers to multi-tenancy, alongside AI-assisted developer tooling. Where the
     architectural decisions are mine end to end, and the reasoning is written down
     next to the code.
   highlights:
     - group: Tooling & infrastructure
       items:
-        - "Built two answers to multi-tenancy a week apart: row-level security for a practice-management SaaS where every customer is a tenant, and greenfield schema-per-tenant on Hibernate 7 — both fail-closed by construction"
+        - "Built two answers to multi-tenancy a week apart: row-level security for a practice-management SaaS where every customer is a tenant, and greenfield schema-per-tenant on Hibernate 7, both fail-closed by construction"
         - Built a business-agnostic job execution platform on Spring Modulith, Kafka and Spark Structured Streaming, with the domain surface narrowed to four extension points and two domains built on it
         - Built and run a knowledge-vault reader that reimplements git's layered ignore semantics, directory-pruning behaviour included, because it decides what becomes public
         - Prototyped a drag-and-drop studio for composing read-only business UIs from API calls, and recorded the security boundary it deferred rather than claiming it shipped
-        - Build and run my own developer tooling — code-generation scripts, test scaffolding and documentation generators — driven by Claude Code with custom agents and MCP integrations
+        - Build and run my own developer tooling (code-generation scripts, test scaffolding and documentation generators) driven by Claude Code with custom agents and MCP integrations
         - Use the same pipeline for prototyping and architectural exploration, keeping architecture, domain modelling and production-critical decisions under human ownership
         - Evaluate AI tooling on the code quality, maintainability and correctness it produces, not on output volume
-        - Run personal and professional applications on a self-managed Hostinger VPS — Linux, deployment, domains, DNS, SSL/TLS and server configuration
+        - "Run personal and professional applications on a self-managed Hostinger VPS: Linux, deployment, domains, DNS, SSL/TLS and server configuration"
         - Automate deployment and maintenance with scripting and CI/CD workflows
   stack:
     - Linux
@@ -92,8 +92,8 @@
   end: 2021-08-01
   accent: '#0070ad'
   summary: >-
-    Consulting for Schneider Electric (Wiser Energy — IoT, solar monitoring,
-    home automation) and EATON (IPM2 — data centre UPS monitoring).
+    Consulting for Schneider Electric (Wiser Energy: IoT, solar monitoring,
+    home automation) and EATON (IPM2: data centre UPS monitoring).
   highlights:
     - group: EATON — Intelligent Power Manager (IPM2)
       items:
@@ -103,7 +103,7 @@
     - group: Schneider Electric — Wiser Energy
       items:
         - Built interfaces for energy monitoring and photovoltaic production tracking in residential installations, delivered across EMEA
-        - Delivered home automation for Bluetooth Low Energy actuators — light bulbs and shutters — through a web application deployed to Android and iOS
+        - Delivered home automation for Bluetooth Low Energy actuators (light bulbs and shutters) through a web application deployed to Android and iOS
         - "Shipped two product front-ends: WiserEnergy (AngularJS) and WiserOne (Angular)"
   stack:
     - Java 8
@@ -126,7 +126,7 @@
   end: 2018-06-01
   accent: '#e4002b'
   summary: >-
-    Full-stack developer on SPARK with Politecnico di Milano — an EU research
+    Full-stack developer on SPARK with Politecnico di Milano, an EU research
     project on Spatial Augmented Reality with real-time 3D projection.
   highlights:
     - group: Politecnico di Milano — SPARK

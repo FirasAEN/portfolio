@@ -22,14 +22,14 @@ on it. I planned the migration to Angular and carried it out over eighteen
 months, with the product shipping features throughout.
 
 DataChain sells into pharmaceutical and public-sector customers. An unsupported
-framework there is not only technical debt; it is a line in a procurement
-questionnaire that someone eventually asks about.
+framework there becomes a line in a procurement questionnaire that someone
+eventually asks about.
 
 A big-bang rewrite would have frozen delivery for the whole eighteen months, so
 I went module by module, with both frameworks running in the same page behind a
-bridge layer. Each module could be moved, released and verified on its own. The
-property that mattered more than I expected was that the work could be paused
-whenever feature delivery needed the capacity, and it was, more than once.
+bridge layer. Each module could be moved, released and verified on its own. What
+mattered more than I expected: the work could be paused whenever feature
+delivery needed the capacity, and it was, more than once.
 
 The cost was a heavier bundle for a year and a half plus the bridge itself,
 which was code someone had to maintain and nobody wanted to own. I deleted it

@@ -99,12 +99,12 @@ const { open, label } = site.availability;
 				100% 100%;
 			background-repeat: no-repeat;
 			background-position:
-				-100% 0,
+				200% 0,
 				0 0;
 			background-clip: text;
 			-webkit-background-clip: text;
 			color: transparent;
-			animation: availability-sheen 6s ease-in-out infinite;
+			animation: availability-sheen 3s ease-in-out infinite;
 		}
 	}
 
@@ -130,18 +130,21 @@ const { open, label } = site.availability;
 		}
 	}
 
-	/* The band crosses in the first 55% and the rest of the cycle is flat, so it
-	   reads as an occasional glint rather than a loading shimmer. */
+	/* Left to right: 200% puts the 2x-wide gradient's bright band off-screen left,
+	   -100% puts it off-screen right. (background-position resolves as
+	   (container - image) * pct, so a larger percentage moves the image left.)
+	   The band crosses in the first 55% and the rest of the cycle is flat, so it
+	   reads as a glint rather than a loading shimmer. */
 	@keyframes availability-sheen {
 		0% {
 			background-position:
-				-100% 0,
+				200% 0,
 				0 0;
 		}
 		55%,
 		100% {
 			background-position:
-				200% 0,
+				-100% 0,
 				0 0;
 		}
 	}

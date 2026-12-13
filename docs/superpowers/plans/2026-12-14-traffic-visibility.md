@@ -20,11 +20,13 @@
 - **Traefik's client IP is true only while records are grey-clouded.** If ever orange-clouded, the rate limit needs `ipStrategy.depth=1`.
 - **Analytics loads on the VPS target only**, never on the Pages mirror. Umami cannot retroactively split one website's rows by hostname.
 - **The dashboard shows raw IPs with reverse-DNS.** Firas's decision; it is gated behind Authentik and no address leaves the box.
-- **Retention:** Traefik log rotated daily, 90 kept, compressed. The six-month archive kept indefinitely as the sole record of that period. Umami rows pruned at 12 months.
+- **Retention:** Traefik log rotated daily, 90 kept, compressed. The six-month archive ages out at 90 days as well. Umami rows pruned at 12 months.
 - **House conventions** (`server-setup/selfhosted/`): per-app dir with `docker-compose.yml` + `README.md` + `setup.sh`; deployed to `/opt/apps/<app>`; data at `/srv/<app>`; external `web` network; `le` cert resolver; registered in `init.sh` and `manage.sh`.
 - **`.env` files are never committed.** `.env.example` is. `setup.sh` refuses to overwrite an existing `.env`.
 - **nginx `add_header` does not inherit** into a location that sets its own. Every location repeats the three security headers.
 - **Claude applies the VPS changes over SSH** (`ssh hetzner1`). Every step that touches a deployed file copies it aside first and has a verified restore path.
+- **There is no passwordless sudo on the box.** `/opt/apps` is owned by `master` and is writable from this session; `/srv` and `/etc/logrotate.d` are not. Steps needing root are Firas's to run, and are marked as such in the runbook.
+- **Every executed command is recorded** in `docs/traffic-visibility-runbook.md` with the output it produced and its rollback, so any phase can be reproduced or undone by hand.
 - **Each phase ends at a permission gate.** Do not start the next phase without Firas saying so.
 
 ## Review Focus

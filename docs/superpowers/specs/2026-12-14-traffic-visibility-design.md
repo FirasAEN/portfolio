@@ -168,10 +168,13 @@ were settled here and are marked as such.
 - **Live log retention: daily rotation, 90 kept, compressed.** This is the
   number the spec called deliberate. Ninety days spans a job-search cycle and
   keeps a bounded window of IP-bearing lines.
-- **The six-month archive is kept indefinitely**, compressed. It is the only
-  record of the period and the sole input for the backfill. This is a knowing
-  exception to the rotation policy above rather than an oversight — consistent
-  with the decision to show raw IPs on a gated, single-reader dashboard.
+- **The six-month archive ages out at 90 days too** — Firas's call on
+  2026-12-14, overriding the indefinite retention originally proposed. What this
+  deletes is the raw per-request lines; GoAccess's persisted database and report
+  survive, keeping per-IP and per-path totals but not the per-request timeline.
+  So the granular record goes and the aggregate stays. Worth knowing before
+  relying on it: the six months remain *visible* on the dashboard after the raw
+  file is gone.
 - **Umami rows pruned at 12 months** by a monthly cron. Umami ships no prune of
   its own, so without this the Postgres grows forever and the retention policy
   would apply to one log and not the other.
@@ -203,6 +206,11 @@ Five workstreams. The first is a prerequisite for the second.
   (`--accesslog.filepath`) on a bind-mounted volume. This is what makes the log
   reachable by GoAccess at a stable location, and it confines the mount to
   Traefik's own log rather than every container's.
+- **The path is `/opt/apps/traefik/log/`, not `/srv/traefik/`.** Discovered
+  during execution: the box has no passwordless sudo, so `/srv` cannot be
+  provisioned from this session — but `/opt/apps` is owned by `master`, and this
+  service already persists its certs to `./letsencrypt` in that directory. The
+  log sits beside them, readable without privilege.
 - Rotate it with logrotate: **daily, 90 rotations, compressed**. Because the log
   no longer goes to stdout, the `json-file` driver is no longer the retention
   mechanism.

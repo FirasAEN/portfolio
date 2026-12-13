@@ -47,9 +47,11 @@ visibility into the sweeps beyond raw log lines nobody reads.
 ## Non-goals
 
 - **Identifying individuals.** Not technically available and not legally
-  defensible. The most the dashboard will say is "a request from a Google Cloud
-  range in Belgium". Per-visitor identity is out of scope by decision, not by
-  omission.
+  defensible. The dashboard *will* show raw IP addresses — that was a decision
+  taken knowingly (see Decisions after review), because on a private one-reader
+  dashboard the address is how a repeat visitor is told from a fresh sweep. What
+  stays out of scope is attaching a name or a company to one. No vendor
+  de-anonymisation, no person-level identification.
 - **Cloudflare's WAF / orange-clouding the record.** A bigger win than anything
   here, but it requires moving Traefik's ACME challenge from HTTP-01 to DNS-01,
   which affects every hostname on the box. Separate change, deliberately.
@@ -87,6 +89,9 @@ Things that would make this a failure even if they worked:
 | Traefik is the only client that talks to the nginx container | `$remote_addr` is a Docker network address. Real client IPs need `set_real_ip_from` + `real_ip_header X-Forwarded-For`, or nginx logs are worthless. |
 | Traefik's CLF access log drops request headers by default | All 26,378 portfolio lines end `"-" "-"`. No user-agent, no referrer, anywhere in six months. Needs explicit field config. |
 | `json-file` log driver, no options, no `/etc/docker/daemon.json` | Six months of unbounded growth, 751,797 lines. Disk is fine (35G of 150G) but only moves one way. |
+| Traefik logs to **stdout**, so the file lives at a path keyed by container ID | That ID changes on every recreate — including the one this project performs. A bind mount to it goes stale immediately and the dashboard stops updating silently. Mounting the containers directory would also hand GoAccess every other container's logs, Authentik and both Postgres instances included. Resolved by writing to an explicit `--accesslog.filepath`. |
+| Traefik's CLF line carries **no Host field** | Only a router name. GoAccess's per-virtual-host panel therefore cannot separate the apps. Resolved by generating a per-router report by filtering the log, not by a panel inside one report. |
+| nginx closing a connection (`return 444`) reads as a backend failure to Traefik | Traefik answers and logs **502**, not 404. Dropping probes that way would invert the dashboard's headline signal into a permanent wall of 5xx against our own service. Resolved by an empty-body 404 instead. |
 | DNS records are grey-clouded so HTTP-01 can reach Traefik | Traefik sees the true client IP, so the rate limit's default source criterion is correct **today**. If the record is ever orange-clouded it needs `ipStrategy.depth=1` or it will rate-limit Cloudflare itself. |
 | Two deploy targets from one source | The analytics script URL must be absolute and host-independent, not base-aware like the rest of the asset URLs. |
 | Box has 15.6 GB RAM, 13 GB available | The "memory is the tightest constraint" note in the Dockerfile is stale. Umami plus Postgres is immaterial. |
@@ -139,6 +144,51 @@ the other:
 
 ---
 
+## Decisions after review
+
+A builder-check pass raised nine questions. Four went back to Firas; the rest
+were settled here and are marked as such.
+
+**Firas decided:**
+
+| Question | Decision |
+|---|---|
+| How to answer probes, given 444 becomes a 502 at the edge | Empty-body 404 |
+| Who applies the VPS changes | Claude, over SSH, with a backup and restore path on every step |
+| Whether the dashboard shows raw IPs | Yes, reverse-DNS included |
+| Umami on the Pages mirror | No — VPS target only |
+
+**Settled here, open to correction:**
+
+- **Traefik writes to `--accesslog.filepath`**, not stdout. Forced by the
+  container-ID problem; also keeps the mount to Traefik's own log.
+- **CLF kept; per-router reports instead of a per-host panel.** Traefik's CLF has
+  no Host field, so the original "portfolio as its own section" is delivered as
+  its own report.
+- **Live log retention: daily rotation, 90 kept, compressed.** This is the
+  number the spec called deliberate. Ninety days spans a job-search cycle and
+  keeps a bounded window of IP-bearing lines.
+- **The six-month archive is kept indefinitely**, compressed. It is the only
+  record of the period and the sole input for the backfill. This is a knowing
+  exception to the rotation policy above rather than an oversight — consistent
+  with the decision to show raw IPs on a gated, single-reader dashboard.
+- **Umami rows pruned at 12 months** by a monthly cron. Umami ships no prune of
+  its own, so without this the Postgres grows forever and the retention policy
+  would apply to one log and not the other.
+- **Probe matching is pattern-based**, so no enumerated path list is needed. The
+  measured analysis is saved to the repo as reference rather than as a rule
+  source.
+- **The nginx access log has no consumer** and is ephemeral by design. Kept for
+  ad-hoc debugging only.
+- **Traefik's deployed compose will drift from the repo copy.**
+  `infra/setup-traefik.sh` is one-shot and interactive — it prompts for the LE
+  email and dashboard password and substitutes them into `/opt/apps/traefik/`,
+  so re-running it would regenerate the dashboard credentials. The change is
+  hand-applied to the deployed file and mirrored in the repo, with the drift
+  documented. Making that script idempotent is real added scope on the one
+  component whose breakage takes the whole box offline, and is deliberately not
+  attempted here.
+
 ## The design
 
 Five workstreams. The first is a prerequisite for the second.
@@ -149,10 +199,13 @@ Five workstreams. The first is a prerequisite for the second.
 - Add access-log field configuration so `User-Agent` and `Referer` are kept.
   Without this the dashboard cannot separate a browser from a scanner except by
   path pattern, and can never attribute a visit to the link that produced it.
-- Cap the log: `json-file` with explicit `max-size` and `max-file` on the
-  Traefik service. Applied on the service rather than the daemon, so this change
-  cannot alter logging behaviour for every other container on the box as a side
-  effect.
+- Move the access log off stdout and onto an explicit path
+  (`--accesslog.filepath`) on a bind-mounted volume. This is what makes the log
+  reachable by GoAccess at a stable location, and it confines the mount to
+  Traefik's own log rather than every container's.
+- Rotate it with logrotate: **daily, 90 rotations, compressed**. Because the log
+  no longer goes to stdout, the `json-file` driver is no longer the retention
+  mechanism.
 - **Retention is a deliberate number, not a default.** Access logs holding IP
   addresses are personal data; keeping them indefinitely for a static CV site is
   not defensible. The cap doubles as the retention policy.
@@ -168,8 +221,9 @@ project with an irreversible failure mode.
 Standard app layout: `docker-compose.yml`, `README.md`, `setup.sh`; registered
 in `init.sh` and `manage.sh`.
 
-- **Input:** the Traefik container's JSON log, read-only, plus the archived
-  history from step 1.
+- **Input:** the bind-mounted Traefik access log from step 1, read-only, plus
+  the archived history from the same step. Both are plain CLF, so a single
+  GoAccess run reads them together with no conversion step.
 - **GeoIP:** DB-IP Lite City (mmdb, CC-BY-4.0) downloaded without an account,
   refreshed monthly. Chosen over MaxMind GeoLite2 specifically because MaxMind
   requires an account and a license key — one more secret to place by hand and
@@ -182,9 +236,12 @@ in `init.sh` and `manage.sh`.
   gate `it-tools` and `excalidraw` use for stateless apps. Basic auth via the
   existing `gen-basicauth.sh` is the documented fallback if creating an
   Authentik Application is unwelcome.
-- **Scope:** the report covers the whole box, with the portfolio readable as its
-  own section. Restricting to one router would discard information already in
-  the file for no gain.
+- **Scope:** two reports — one box-wide, one portfolio-only produced by
+  filtering the log on `"portfolio@docker"`. Traefik's CLF carries no Host
+  field, so GoAccess's per-virtual-host panel cannot do this; filtering on the
+  router name can.
+- **IP display:** raw addresses shown, reverse-DNS included. Decided knowingly;
+  see Decisions after review.
 
 **To verify during implementation:** whether the stock `allinurl/goaccess` image
 is built against `libmaxminddb`. If not, a short Dockerfile on alpine with
@@ -209,9 +266,11 @@ is built against `libmaxminddb`. If not, a short Dockerfile on alpine with
 
 - One script tag, absolute URL to `analytics.cyberonix.dev`, guarded so it does
   not load in dev. Local work must not pollute the numbers.
-- It loads on **both** deploy targets. The Pages mirror is a real surface and
-  the data goes to Firas's own box either way; this is the only instrumentation
-  the mirror can have.
+- It loads on the **VPS target only**, gated through the existing
+  `DEPLOY_TARGET` machinery in `src/config/deploy.ts`. The Pages mirror stays
+  uninstrumented: canonical points at the VPS, so the mirror's traffic is
+  negligible, and Umami cannot retroactively split one website's rows by
+  hostname — so mixing them would be unfixable later.
 - The site currently sends no CSP header, so no CSP work is required. Worth
   recording that adding one later must account for this origin.
 - **Umami's tracker is cookieless and stores no personal data**, which is what
@@ -222,19 +281,37 @@ is built against `libmaxminddb`. If not, a short Dockerfile on alpine with
 ### 5. Bot defences
 **Repo:** `cv-astro` — `nginx.conf` and `deploy/docker-compose.yml`
 
-- **`return 444` on probe families**, drawn from what the logs actually show
-  rather than a generic list: `.env` and its ~40 variants, `.git/`, `wp-*` and
-  `wordpress`, `phpinfo`/`info.php`, `.aws/credentials`, `.config`, `.docker`,
-  `actuator`, `credentials.json`. Each currently receives the full styled 404
-  page — 6.2 KB gzipped, roughly **134 MB** of designed-404 delivered to
-  scanners over the period.
-- **Honest limitation:** 444 is an nginx-level response. The request still
-  reaches Traefik to be routed, so these probes stay in the Traefik log and stay
-  visible on the dashboard. That is desirable — seeing what is being attempted
-  is useful — but it means 444 reduces bytes served, not log noise.
+- **An empty-body 404 on probe patterns**, via `return 404 "Not Found\n"`,
+  which bypasses the custom error page rather than rendering it. Each probe
+  currently receives the full styled 404 page — 6.2 KB gzipped, roughly **134
+  MB** of designed-404 delivered to scanners over the period. Ten bytes replaces
+  it.
+- **Not `return 444`.** Closing the connection reads as a backend failure to
+  Traefik, which answers and logs 502. The byte saving is near-identical; the
+  cost is that the dashboard's headline signal inverts into a permanent wall of
+  5xx against our own service, and anything reading 5xx as "the app is broken"
+  reads it as broken forever.
+- **Matched on patterns, not on an enumerated path list.** A dot-prefixed path
+  segment at any depth (exempting `.well-known`) covers `.env` and its ~40
+  variants including the nested forms, plus `.git/`, `.aws/credentials`,
+  `.config`, `.docker`, `.github`. A `.php` suffix covers `phpinfo.php`,
+  `info.php` and the `wp-*` scripts. Directory prefixes the sweeps also hit —
+  `/config`, `/app`, `/src`, `/api`, `/backend` — are deliberately **not**
+  blocked: that would work today and silently 404 the first future route using
+  one.
+- **Honest limitation:** this is an nginx-level response. The request still
+  reaches Traefik to be routed, so probes stay in the Traefik log and stay
+  visible on the dashboard. That is desirable — seeing what is attempted is
+  useful — but it reduces bytes served, not log noise.
 - **Access logging back on** in nginx, with `set_real_ip_from` for the Docker
   network and `real_ip_header X-Forwarded-For`, so the logged address is the
-  visitor's and not Traefik's. Scoped to a bounded size the same way as step 1.
+  visitor's and not Traefik's. **Nothing consumes this log** — GoAccess reads
+  Traefik's. It exists for ad-hoc debugging via `docker logs portfolio`, and in
+  particular to see the real path of a request the dashboard can only show as a
+  dropped probe. The container stays volume-less as its compose file intends, so
+  the log is wiped on every deploy. That is accepted, not overlooked: giving it
+  a volume would contradict the stateless note and need its own rotation story
+  for data nobody reads.
 - **`add_header` trap:** nginx discards every inherited `add_header` in any
   location block that sets one of its own. The existing config repeats the
   security headers per location for this reason and carries a comment saying so.

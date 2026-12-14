@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # deploy.sh — fetch the newest source and rebuild in place. Idempotent.
 #
-#   cd /opt/apps/portfolio && sudo deploy/deploy.sh
+#   cd ~/projects/portfolio && deploy/deploy.sh
+#
+# No sudo: the checkout lives in master's home and master is in the docker
+# group. Running it as root leaves root-owned files in a user checkout.
 #
 # One script rather than the pull-and-restart the other apps use: this service
 # is built from source, so `docker compose pull` has nothing to fetch and would

@@ -3,7 +3,9 @@
 # Lives in the app repo rather than alongside the other self-hosted apps,
 # because unlike them this one is BUILT rather than pulled: there is no
 # published image, so the compose file has to sit next to the source it builds.
-# The checkout IS the deploy directory — /opt/apps/portfolio is this repo.
+# The checkout IS the deploy directory — ~/projects/portfolio is this repo.
+# (Not /opt/apps, where the pulled-image apps live: this one is built from
+# source, so it sits in master's home and needs no privilege to rebuild.)
 #
 # The hostname is a BUILD arg, not a runtime env var. A static site bakes its
 # origin into every page — canonical, og: tags, sitemap, JSON-LD — so changing
@@ -46,6 +48,22 @@ services:
       - "traefik.http.services.portfolio.loadbalancer.server.port=80"
       # NO auth middleware, deliberately. Other apps on this host gate behind
       # SSO; copying those labels would put a login in front of a public CV.
+      #
+      # A rate limit instead. 30/s sustained with a burst of 60, measured
+      # rather than guessed: a real page load is ~10 requests, while the worst
+      # observed scanner managed 570 in a single second from one IP (see
+      # docs/traffic-baseline.md). Two orders of magnitude of headroom above a
+      # human visit and still far below any sweep.
+      #
+      # DEPENDS ON THE DNS RECORD STAYING GREY-CLOUDED. rateLimit keys on the
+      # connecting IP by default, which is the visitor only while Cloudflare is
+      # not proxying. Orange-clouding this host without also setting
+      # `sourcecriterion.ipstrategy.depth=1` would make every visitor share
+      # Cloudflare's edge IP as one client and throttle the whole site at once.
+      - "traefik.http.middlewares.portfolio-ratelimit.ratelimit.average=30"
+      - "traefik.http.middlewares.portfolio-ratelimit.ratelimit.burst=60"
+      - "traefik.http.middlewares.portfolio-ratelimit.ratelimit.period=1s"
+      - "traefik.http.routers.portfolio.middlewares=portfolio-ratelimit@docker"
     networks:
       - web
 

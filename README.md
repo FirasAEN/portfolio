@@ -36,8 +36,13 @@ The full runbook, including DNS and troubleshooting, is in
 [`deploy/README.md`](deploy/README.md). Deploys are:
 
 ```bash
-cd /opt/apps/portfolio && sudo deploy/deploy.sh
+cd ~/projects/portfolio && deploy/deploy.sh
 ```
+
+Not `/opt/apps/portfolio`, and no `sudo` — the checkout lives in `master`'s
+home and that user is already in the `docker` group. The other self-hosted
+apps do live under `/opt/apps`; this one does not, because it is built from
+source rather than pulled.
 
 **GitHub Pages — a mirror.** Pushing to **`dev`** triggers
 `.github/workflows/deploy.yml`, which sets `DEPLOY_TARGET=pages`. Without that
@@ -63,6 +68,47 @@ Background images live in `src/assets/` rather than `public/` for the same reaso
 CSS `url()` resolves relative to the *stylesheet*, so an extracted stylesheet at
 `/_astro/…` would resolve `assets/…` to the wrong place. Importing them through
 Vite (`src/styles/backgrounds.ts`) yields absolute, base-aware, hashed URLs.
+
+## Traffic and bot defence
+
+Four out of five requests this site receives are scanners looking for files it
+has never had: 21,517 of 26,378 over six months, each previously handed 7.2 KB
+of styled 404 page — 147 MB in total. The measurements are in
+[`docs/traffic-baseline.md`](docs/traffic-baseline.md).
+
+**`nginx.conf` answers those with a 10-byte body.** Four regex rules cover
+dot-prefixed paths (`.env` and its ~40 spellings, `.git/*`, `.aws/`), `.php`,
+WordPress sweeps, and file extensions `dist/` has never contained (`.json`,
+`.yml`, `.sql`, …).
+
+They match **patterns, never directory prefixes**. The sweeps also hammer
+`/config`, `/app`, `/api` and `/backend`; blocking those would work today and
+silently 404 the first future route that uses one of those words. For the same
+reason `.js` is excluded from the extension rule — a service worker has to sit
+at the root to claim root scope.
+
+> Adding a `manifest.json`, an `/api/*.json`, or any file with one of those
+> extensions at the root will 404 until the rule is amended. Add a case to
+> `scripts/test-nginx.sh` in the same commit.
+
+**`deploy/docker-compose.yml` rate-limits the router** at 30/s sustained,
+burst 60. A real page load is ~10 requests; the worst observed scanner managed
+570 in one second from a single IP. This keys on the connecting IP, so the DNS
+record must stay grey-clouded — see [`deploy/README.md`](deploy/README.md).
+
+**Testing.** `npm test` runs Playwright against `scripts/serve-dist.mjs`, which
+mirrors nginx's *route resolution only* and knows nothing about these rules.
+The rules are covered by a separate harness that builds the real image:
+
+```bash
+bash scripts/test-nginx.sh
+```
+
+**Dashboards.** Traefik's access log is the source of truth, kept at
+`/opt/apps/traefik/log/` on the VPS with a 90-day retention. GoAccess reads it
+for origin and geography; Umami covers real visitors, and is loaded on the VPS
+target only. Both are pending — see
+[`docs/traffic-visibility-runbook.md`](docs/traffic-visibility-runbook.md).
 
 ## Content
 

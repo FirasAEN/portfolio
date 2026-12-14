@@ -11,6 +11,13 @@
  *      on the custom page). The tests therefore exercise the same URL
  *      semantics as production, which preview does not.
  *
+ * ROUTE RESOLUTION ONLY. nginx.conf also drops probe sweeps (.env, .git, .php,
+ * wp-*) with an empty-body 404, resolves real client IPs behind Traefik, and
+ * sets per-location cache and security headers. None of that is mirrored here,
+ * so /.env returns the styled 404 page from this server and ~10 bytes from
+ * nginx. Those directives are covered by scripts/test-nginx.sh, which runs
+ * against the real built image.
+ *
  * No dependencies, so CI needs nothing beyond node.
  */
 import { createServer } from 'node:http';

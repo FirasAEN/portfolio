@@ -228,13 +228,93 @@ the json-file driver no longer sees these lines.
 
 ---
 
-## Phases 2–5 — not yet run
+## Phase 2 — nginx rules and rate limit  ✅ done 2026-12-14
+
+All local except the deploy. No privilege needed anywhere.
+
+### 2.1 Test harness first, and watch it fail
+
+```bash
+bash scripts/test-nginx.sh      # SKIP_BUILD=1 to reuse the last image
+```
+
+Against the unmodified image: **15 pass, 17 fail**, every failure on size
+(19,821 bytes where under 32 is wanted) with the status already 404. That is
+the baseline — it proves the harness detects the rules' absence rather than
+just asserting status, which status alone cannot do since a dropped probe and
+a rendered 404 both return 404.
+
+### 2.2 Read the docker network subnet — do not assume it
+
+```bash
+ssh hetzner1 "docker network inspect web -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'"
+```
+
+Returned **172.18.0.0/16**, not the 172.16.0.0/12 that looks right. This goes
+into `set_real_ip_from`. Get it wrong and every logged address stays Traefik's,
+identically, forever.
+
+### 2.3 Edit `nginx.conf`, then re-run
+
+Four probe rules, real-IP resolution, and an access log. After: **49/49**.
+`npm test` stays 24/24 — those run against `serve-dist.mjs` and prove the edits
+needed no source change, not that the rules work.
+
+### 2.4 Deploy
+
+```bash
+ssh hetzner1 'cd ~/projects/portfolio && deploy/deploy.sh'
+```
+
+**Not `/opt/apps/portfolio`, and no `sudo`** — the docs said both and both were
+wrong. The live checkout is in `master`'s home; `master` is in the `docker`
+group. Following the old instructions would have cloned a second copy, as root,
+into a directory `deploy.sh` does not use. Corrected in six places.
+
+`deploy.sh` does `git reset --hard origin/dev`, so **push before deploying**.
+
+### 2.5 Verify against the live site
+
+```bash
+for p in / /work/keycloak /.env /credentials.json /no-such-page /.well-known/acme-challenge/x /config.js; do
+  printf '%-35s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code} %{size_download}B' https://firas-aen.portfolio.cyberonix.dev$p)"
+done
+```
+
+Measured: `/` 200, `/work/keycloak` 200, probes **404 10B**, a genuine miss
+**404 19821B**, ACME and `/config.js` both 19821B (exempt by design).
+
+Real IPs reaching nginx:
+
+```bash
+ssh hetzner1 'docker logs portfolio 2>&1 | tail -5'
+```
+
+Shows the client's public address, not `172.18.0.x`, with the user-agent.
+
+### 2.6 Prove the rate limit engages and recovers
+
+`-o /dev/null` applies only to curl's FIRST URL — pass many URLs to one curl
+and the rest dump to stdout, which silently wrecks the counting pipeline. Use
+separate processes:
+
+```bash
+ssh hetzner1 'H=https://firas-aen.portfolio.cyberonix.dev
+seq 1 150 | xargs -P 50 -I{} curl -s -o /dev/null -w "%{http_code}\n" "$H/?x={}" | sort | uniq -c'
+```
+
+Measured: **91 × 200, 59 × 429**, and a normal request 3 seconds later returns
+200 — the bucket refills at 30/s. A real page load is 7 requests against a
+burst of 60, confirmed in a browser with every asset 200 and no console errors.
+
+---
+
+## Phases 3–5 — not yet run
 
 Commands live in the plan, task by task. Each ends at a permission gate.
 
 | Phase | Scope | Privilege |
 |---|---|---|
-| 2 | `nginx.conf` probe rules + real-IP logging, Traefik rate limit | None — local build and test, then `deploy.sh` |
 | 3 | GoAccess dashboard at `traffic.cyberonix.dev` | **`sudo ./goaccess/setup.sh`** for `/srv/goaccess` |
 | 4 | Umami at `analytics.cyberonix.dev` | **`sudo ./umami/setup.sh`** for `/srv/umami`, plus a DNS A record (grey cloud) |
 | 5 | Analytics script on the VPS target only | None |

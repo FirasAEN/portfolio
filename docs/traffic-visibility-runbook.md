@@ -135,31 +135,67 @@ produced by filtering on router rather than by GoAccess's virtual-host panel.
 ssh hetzner1 'mkdir -p /opt/apps/traefik/log/archive && mv ~/traefik-archive/*.log.gz /opt/apps/traefik/log/archive/ && gzip -t /opt/apps/traefik/log/archive/*.log.gz && echo "integrity OK"'
 ```
 
-### 1.11 Install log rotation  **[needs your sudo]**
-
-Not yet done. Two commands:
+### 1.11 Age out the archive  ✅ done 2026-12-14
 
 ```bash
-sudo cp ~/resources/config/dotfiles/server-setup/infra/traefik/logrotate.conf /etc/logrotate.d/traefik
+scp infra/traefik/{logrotate.conf,archive-prune.cron,README.md,docker-compose.yml} hetzner1:~/infra/traefik/
+ssh hetzner1 "crontab -l | { cat; grep -v '^#' ~/infra/traefik/archive-prune.cron; } | crontab -"
+```
+
+`find -mtime +90 -delete`, weekly, in `master`'s own crontab — no root needed,
+since `master` owns the files. Verified the predicate matches the archive and
+deletes nothing today (the file is 0 days old; it goes around mid-March 2027).
+
+**This was logrotate's job until a dry run proved otherwise.** The original
+stanza used `rotate 0` with `maxage 90`, but logrotate decides *whether* to act
+from its period (`monthly`) and `rotate 0` deletes on the spot — `maxage` never
+gets a say. The dry run said "no old logs will be kept", meaning the first
+monthly run would have deleted all six months about two weeks early. logrotate
+is the wrong tool for a file nothing writes to; `find -mtime` tests the file's
+own age, which is the actual intent.
+
+### 1.12 Install log rotation  **[needs your sudo]**
+
+The only step left in Phase 1. `/etc/logrotate.d` is root-owned.
+
+```bash
+sudo cp ~/infra/traefik/logrotate.conf /etc/logrotate.d/traefik
 ```
 
 ```bash
 sudo logrotate -d /etc/logrotate.d/traefik
 ```
 
-The second is a dry run — read its output before trusting it. Drop the `-d` to
-apply for real.
+Note the path — `~/infra/traefik/`, on the **box**. An earlier version of this
+runbook gave `~/resources/config/dotfiles/server-setup/infra/traefik/`, which is
+the laptop path; the VPS carries only copies of `infra/` and `selfhosted/`, not
+the repo. The `scp` in 1.11 put the file there.
 
-Until this is installed, `/opt/apps/traefik/log/access.log` grows without bound.
-It is not urgent (6 months was 96 MB raw against 110 GB free) but it is the only
-thing bounding retention now that the json-file driver no longer sees these
-lines.
+**What each does:**
 
-**What the archive stanza does and does not do:** it deletes the raw
-per-request lines after 90 days. GoAccess's persisted database and generated
-report survive, keeping per-IP and per-path totals but not the per-request
-timeline. "Ages out" therefore means the granular record goes and the aggregate
-stays.
+1. A plain file copy. `logrotate` is a stock utility run daily by
+   `logrotate.timer`; on each run it reads every file in `/etc/logrotate.d/` and
+   applies the rules inside. Copying the file there is the whole of
+   "installing" it. Sudo is needed only because the directory is root-owned.
+2. `-d` is debug: it parses the config, prints what it *would* do, and changes
+   nothing — no rotation, no deletion. It is the check that a typo'd path or a
+   bad directive is caught before the daily timer acts for real. Drop the `-d`
+   to apply.
+
+Already dry-run successfully against the copy at `~/infra/traefik/`, which is
+byte-identical. Expected output: `Handling 1 logs`, then
+`(90 rotations), old logs are removed`.
+
+**What the rule does once live:** each day, if `access.log` is non-empty, copy
+its contents aside and truncate the original to zero; gzip the previous day's;
+keep 90; delete the 91st. `copytruncate` rather than rename-and-create because
+Traefik holds the file open for the life of the process and has no reopen signal
+— renaming would leave it writing to an unlinked inode and the new file
+permanently empty.
+
+Until this lands, `access.log` grows without bound. Not urgent — six months was
+96 MB against 110 GB free — but it is the only thing bounding retention now that
+the json-file driver no longer sees these lines.
 
 ---
 

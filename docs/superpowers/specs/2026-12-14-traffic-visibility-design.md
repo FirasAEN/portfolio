@@ -359,3 +359,39 @@ Required, not optional, and part of the definition of done:
   repetition to compact it.
 - Whether the archived six-month history is fed to GoAccess as a one-off
   backfill into a persisted database or concatenated on each run.
+
+---
+
+## Amendments during execution
+
+Recorded here rather than edited into the text above, so the approved design
+stays readable as approved.
+
+**2026-12-14 — the dashboard host is `stats.portfolio.cyberonix.dev`.**
+Originally `traffic.cyberonix.dev`. Renamed before deployment: it sits beside
+the thing it reports on, and "stats" says it is a periodic report rather than a
+live feed. Nothing had been deployed, so the change cost one DNS record.
+
+**2026-12-14 — the dashboard is gated by basic auth, not `authentik@docker`.**
+The design assumed Authentik was live infrastructure, which the `selfhosted/`
+repo strongly implies: eight compose files reference the middleware and
+`auth-cockpit/` documents the two-part gate in full. On the box,
+`authentik-server`, `authentik-worker` and `authentik-db` have been
+`Exited (0)` since mid-2026, together with `it-tools` and `stirling-pdf` — the
+only apps that were using it. Deploying as designed would not have exposed the
+dashboard; Traefik's forward-auth would have failed with no outpost to reach
+and served nothing at all.
+
+Reviving three containers and a Postgres to gate one internal page was the
+wrong trade, so the gate is a `basicauth` middleware with its credential in
+`.env` — the same mechanism that protects Traefik's own dashboard. The
+constraint the design actually cared about is unchanged and still enforced:
+the page lists raw visitor IPs, and `${GOACCESS_BASICAUTH:?}` makes the stack
+refuse to start rather than come up unguarded.
+
+**2026-12-14 — GoAccess is invoked statelessly, not against a persisted database.**
+The open question at the end of this document is answered: concatenated on each
+run. `--persist`/`--restore` exist, but GoAccess cannot distinguish an
+already-counted line from a new one, so re-feeding a log that has not yet
+rotated double-counts every request in it. A full rebuild measures 54 seconds
+for 751,379 lines, which fits the 15-minute schedule comfortably.

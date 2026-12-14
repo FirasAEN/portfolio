@@ -544,3 +544,24 @@ Ruled out in the spec; recorded so they are not mistaken for oversights.
 - Making `infra/setup-traefik.sh` idempotent (added scope on the one component whose breakage takes the box offline; the drift is documented instead)
 - Any per-visitor identification
 - A consent banner (avoided by the cookieless choice, not ignored)
+
+---
+
+## Amendments during execution
+
+**Host name.** Every reference to `traffic.cyberonix.dev` in Task 3 now means
+`stats.portfolio.cyberonix.dev`. See the spec's amendments for why.
+
+**The gate.** Task 3's `authentik@docker` middleware and its outpost router are
+replaced by a `basicauth` middleware reading `GOACCESS_BASICAUTH` from `.env`.
+Authentik has been stopped on the box since mid-2026. The verification step is
+unchanged in intent but now expects `401` rather than `302`.
+
+**Log paths.** The plan places the log at `/srv/traefik/log/access.log` and the
+archive under `/srv/goaccess/archive/`. Phase 1 actually landed them at
+`/opt/apps/traefik/log/access.log` and `/opt/apps/traefik/log/archive/`, beside
+Traefik's certificates. `generate-report.sh` uses the real paths.
+
+**Two GeoIP databases, not one.** DB-IP City Lite carries no ASN data, so the
+ASN panel rendered empty. `refresh-geoip.sh` fetches city and ASN databases and
+both are mounted; GoAccess accepts `--geoip-database` more than once.

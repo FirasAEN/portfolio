@@ -315,7 +315,7 @@ Commands live in the plan, task by task. Each ends at a permission gate.
 
 | Phase | Scope | Privilege |
 |---|---|---|
-| 3 | GoAccess dashboard at `traffic.cyberonix.dev` | **`sudo ./goaccess/setup.sh`** for `/srv/goaccess` |
+| 3 | GoAccess dashboard at `stats.portfolio.cyberonix.dev` | **`sudo ./goaccess/setup.sh`** for `/srv/goaccess` |
 | 4 | Umami at `analytics.cyberonix.dev` | **`sudo ./umami/setup.sh`** for `/srv/umami`, plus a DNS A record (grey cloud) |
 | 5 | Analytics script on the VPS target only | None |
 

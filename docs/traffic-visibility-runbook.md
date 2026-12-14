@@ -158,6 +158,15 @@ own age, which is the actual intent.
 
 The only step left in Phase 1. `/etc/logrotate.d` is root-owned.
 
+First, make the log directory non-group-writable — **this is required**, and
+needs no sudo since `master` owns it:
+
+```bash
+chmod g-w /opt/apps/traefik/log
+```
+
+Then install:
+
 ```bash
 sudo cp ~/infra/traefik/logrotate.conf /etc/logrotate.d/traefik
 ```
@@ -182,9 +191,29 @@ the repo. The `scp` in 1.11 put the file there.
    bad directive is caught before the daily timer acts for real. Drop the `-d`
    to apply.
 
-Already dry-run successfully against the copy at `~/infra/traefik/`, which is
-byte-identical. Expected output: `Handling 1 logs`, then
+Expected output: `Handling 1 logs`, then
 `(90 rotations), old logs are removed`.
+
+**A non-root dry run is not sufficient.** Running as `master` it passed; the
+first real `sudo logrotate -d` failed:
+
+```
+error: skipping "/opt/apps/traefik/log/access.log" because parent directory
+has insecure permissions (It's world writable or writable by group which is
+not "root") Set "su" directive in config file to tell logrotate which
+user/group should be used for rotation.
+```
+
+As root, logrotate refuses to rotate a log whose parent directory a non-root
+group can write — a symlink-attack vector. That check does not run when
+logrotate itself is non-root, so the unprivileged dry run passed on a config
+that could never work. Hence the `chmod g-w` above.
+
+**Do not take the error's advice about `su`.** Traefik writes `access.log` as
+`root:root`, so `su master master` would let logrotate read the file but not
+truncate it, and `copytruncate` would fail with permission denied.
+`log/archive/` stays group-writable on purpose — the prune cron runs as
+`master`.
 
 **What the rule does once live:** each day, if `access.log` is non-empty, copy
 its contents aside and truncate the original to zero; gzip the previous day's;

@@ -123,6 +123,26 @@ do
 done
 
 echo
+echo "Credential-file extensions the site never serves are dropped"
+for p in \
+  /credentials.json /config.json /appsettings.json /secrets.json /auth.json \
+  /docker-compose.yml /config.yaml /config/aws.yml /database.sql \
+  /config.env /sendgrid.env /backup.tar.gz /server.pem /id_rsa.key
+do
+  expect "drop $p" "$p" 404 -lt 32
+done
+
+echo
+echo "Deliberate exemptions from the extension rule"
+# .js is excluded on purpose: a service worker must sit at the root to claim
+# root scope, so /sw.js is a plausible future file. These must render, not drop.
+expect "/config.js NOT dropped (.js excluded)" /config.js 404 -gt 1000
+expect "/sw.js NOT dropped (.js excluded)"     /sw.js     404 -gt 1000
+# ^~ on /_astro/ stops nginx evaluating regex locations under that prefix. If
+# the modifier is lost, the extension rule wins here and this drops to ~10B.
+expect "/_astro/ exempt from regex rules"      /_astro/nonexistent.json 404 -gt 1000
+
+echo
 echo "-------------------------------------------"
 printf 'passed %d, failed %d\n' "$PASS" "$FAIL"
 if (( FAIL )); then
